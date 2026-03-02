@@ -1,0 +1,169 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─── Font Faces ─── */
+@font-face {
+  font-family: "Fraunces";
+  src: url("/assets/fonts/Fraunces.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Cabinet Grotesk";
+  src: url("/assets/fonts/CabinetGrotesk.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("/assets/fonts/Satoshi.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ─── Design Tokens ─── */
+@layer base {
+  :root {
+    /* Lumora: Warm cream/sand base with deep espresso text and golden amber accent */
+    --radius: 0.5rem;
+
+    /* Core backgrounds - warm off-white */
+    --background: 0.98 0.008 85;
+    --foreground: 0.18 0.025 55;
+
+    /* Card - slightly warmer white */
+    --card: 0.97 0.01 80;
+    --card-foreground: 0.18 0.025 55;
+
+    /* Popover */
+    --popover: 0.99 0.005 80;
+    --popover-foreground: 0.18 0.025 55;
+
+    /* Primary - deep espresso/walnut */
+    --primary: 0.22 0.03 50;
+    --primary-foreground: 0.97 0.008 80;
+
+    /* Secondary - warm sand */
+    --secondary: 0.93 0.018 80;
+    --secondary-foreground: 0.22 0.03 50;
+
+    /* Muted - soft warm gray */
+    --muted: 0.93 0.012 75;
+    --muted-foreground: 0.52 0.02 60;
+
+    /* Accent - warm golden amber */
+    --accent: 0.72 0.18 65;
+    --accent-foreground: 0.14 0.025 45;
+
+    /* Destructive */
+    --destructive: 0.577 0.245 27.325;
+    --destructive-foreground: 0.985 0 0;
+
+    /* Borders and inputs */
+    --border: 0.88 0.018 75;
+    --input: 0.88 0.018 75;
+    --ring: 0.72 0.18 65;
+
+    /* Charts */
+    --chart-1: 0.72 0.18 65;
+    --chart-2: 0.6 0.118 184.704;
+    --chart-3: 0.398 0.07 227.392;
+    --chart-4: 0.828 0.189 84.429;
+    --chart-5: 0.769 0.188 70.08;
+
+    /* Sidebar */
+    --sidebar: 0.22 0.03 50;
+    --sidebar-foreground: 0.97 0.008 80;
+    --sidebar-primary: 0.72 0.18 65;
+    --sidebar-primary-foreground: 0.14 0.025 45;
+    --sidebar-accent: 0.3 0.035 50;
+    --sidebar-accent-foreground: 0.97 0.008 80;
+    --sidebar-border: 0.3 0.04 52;
+    --sidebar-ring: 0.72 0.18 65;
+
+    /* Custom tokens */
+    --gold: 0.72 0.18 65;
+    --gold-light: 0.88 0.12 75;
+    --gold-dark: 0.55 0.16 58;
+    --espresso: 0.22 0.03 50;
+    --cream: 0.98 0.008 85;
+    --warm-white: 0.97 0.01 80;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: "Satoshi", "Cabinet Grotesk", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: "Fraunces", serif;
+  }
+}
+
+/* ─── Custom Utilities ─── */
+@layer utilities {
+  .font-display {
+    font-family: "Fraunces", serif;
+  }
+
+  .font-body {
+    font-family: "Satoshi", sans-serif;
+  }
+
+  .font-ui {
+    font-family: "Cabinet Grotesk", sans-serif;
+  }
+
+  .text-gold {
+    color: oklch(var(--gold));
+  }
+
+  .bg-gold {
+    background-color: oklch(var(--gold));
+  }
+
+  .bg-gold-light {
+    background-color: oklch(var(--gold-light));
+  }
+
+  .border-gold {
+    border-color: oklch(var(--gold));
+  }
+
+  .gold-gradient {
+    background: linear-gradient(135deg, oklch(0.72 0.18 65), oklch(0.62 0.16 58));
+  }
+
+  .warm-gradient {
+    background: linear-gradient(160deg, oklch(0.98 0.008 85) 0%, oklch(0.94 0.02 75) 100%);
+  }
+
+  .card-hover {
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  .card-hover:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 20px 60px -10px oklch(0.22 0.03 50 / 0.15), 0 8px 20px -8px oklch(0.72 0.18 65 / 0.12);
+  }
+
+  .noise-bg::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+}
