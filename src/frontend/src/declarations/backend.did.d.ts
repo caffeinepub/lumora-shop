@@ -60,6 +60,7 @@ export interface TransformationOutput {
   'body' : Uint8Array,
   'headers' : Array<http_header>,
 }
+export interface UserProfile { 'name' : string }
 export type UserRole = { 'admin' : null } |
   { 'user' : null } |
   { 'guest' : null };
@@ -83,9 +84,6 @@ export interface http_request_result {
 export interface _SERVICE {
   '_caffeineStorageBlobIsLive' : ActorMethod<[Uint8Array], boolean>,
   '_caffeineStorageBlobsToDelete' : ActorMethod<[], Array<Uint8Array>>,
-  /**
-   * / Storage
-   */
   '_caffeineStorageConfirmBlobDeletion' : ActorMethod<
     [Array<Uint8Array>],
     undefined
@@ -101,7 +99,7 @@ export interface _SERVICE {
   '_caffeineStorageUpdateGatewayPrincipals' : ActorMethod<[], undefined>,
   '_initializeAccessControlWithSecret' : ActorMethod<[string], undefined>,
   /**
-   * / Shopping cart
+   * / Shopping cart (Authenticated users only)
    */
   'addToCart' : ActorMethod<[bigint, bigint], undefined>,
   'assignCallerUserRole' : ActorMethod<[Principal, UserRole], undefined>,
@@ -113,6 +111,10 @@ export interface _SERVICE {
   'createProduct' : ActorMethod<[Product], bigint>,
   'deleteProduct' : ActorMethod<[bigint], undefined>,
   'getAllOrders' : ActorMethod<[], Array<Order>>,
+  /**
+   * / User Profile Management
+   */
+  'getCallerUserProfile' : ActorMethod<[], [] | [UserProfile]>,
   'getCallerUserRole' : ActorMethod<[], UserRole>,
   'getCart' : ActorMethod<[], Array<CartItem>>,
   'getOrderHistory' : ActorMethod<[], Array<Order>>,
@@ -123,10 +125,15 @@ export interface _SERVICE {
   'getProducts' : ActorMethod<[], Array<Product>>,
   'getProductsByCategory' : ActorMethod<[ProductCategory], Array<Product>>,
   'getStripeSessionStatus' : ActorMethod<[string], StripeSessionStatus>,
+  'getUserProfile' : ActorMethod<[Principal], [] | [UserProfile]>,
   'isCallerAdmin' : ActorMethod<[], boolean>,
+  /**
+   * / Stripe integration
+   */
   'isStripeConfigured' : ActorMethod<[], boolean>,
   'placeOrder' : ActorMethod<[], bigint>,
   'removeFromCart' : ActorMethod<[bigint], undefined>,
+  'saveCallerUserProfile' : ActorMethod<[UserProfile], undefined>,
   'setStripeConfiguration' : ActorMethod<[StripeConfiguration], undefined>,
   'transform' : ActorMethod<[TransformationInput], TransformationOutput>,
   'updateCartItem' : ActorMethod<[bigint, bigint], undefined>,

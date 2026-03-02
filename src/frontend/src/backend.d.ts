@@ -14,6 +14,9 @@ export class ExternalBlob {
     static fromBytes(blob: Uint8Array<ArrayBuffer>): ExternalBlob;
     withUploadProgress(onProgress: (percentage: number) => void): ExternalBlob;
 }
+export interface UserProfile {
+    name: string;
+}
 export interface TransformationOutput {
     status: bigint;
     body: Uint8Array;
@@ -94,7 +97,7 @@ export enum UserRole {
 }
 export interface backendInterface {
     /**
-     * / Shopping cart
+     * / Shopping cart (Authenticated users only)
      */
     addToCart(productId: bigint, quantity: bigint): Promise<void>;
     assignCallerUserRole(user: Principal, role: UserRole): Promise<void>;
@@ -103,6 +106,10 @@ export interface backendInterface {
     createProduct(product: Product): Promise<bigint>;
     deleteProduct(id: bigint): Promise<void>;
     getAllOrders(): Promise<Array<Order>>;
+    /**
+     * / User Profile Management
+     */
+    getCallerUserProfile(): Promise<UserProfile | null>;
     getCallerUserRole(): Promise<UserRole>;
     getCart(): Promise<Array<CartItem>>;
     getOrderHistory(): Promise<Array<Order>>;
@@ -113,10 +120,15 @@ export interface backendInterface {
     getProducts(): Promise<Array<Product>>;
     getProductsByCategory(category: ProductCategory): Promise<Array<Product>>;
     getStripeSessionStatus(sessionId: string): Promise<StripeSessionStatus>;
+    getUserProfile(user: Principal): Promise<UserProfile | null>;
     isCallerAdmin(): Promise<boolean>;
+    /**
+     * / Stripe integration
+     */
     isStripeConfigured(): Promise<boolean>;
     placeOrder(): Promise<bigint>;
     removeFromCart(productId: bigint): Promise<void>;
+    saveCallerUserProfile(profile: UserProfile): Promise<void>;
     setStripeConfiguration(config: StripeConfiguration): Promise<void>;
     transform(input: TransformationInput): Promise<TransformationOutput>;
     updateCartItem(productId: bigint, quantity: bigint): Promise<void>;

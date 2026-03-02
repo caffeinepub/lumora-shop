@@ -103,7 +103,7 @@ export function CartPage() {
         productDescription: product?.description ?? "",
         priceInCents: product?.priceCents ?? BigInt(0),
         quantity: ci.quantity,
-        currency: "usd",
+        currency: "npr",
       };
     });
 

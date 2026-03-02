@@ -41,15 +41,19 @@ import {
   useUpdateProduct,
 } from "@/hooks/useQueries";
 import { formatPrice, getCategoryLabel } from "@/lib/sampleData";
+import { getSecretParameter } from "@/utils/urlParams";
 import { Principal } from "@icp-sdk/core/principal";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   AlertCircle,
   ChevronDown,
+  Info,
   Loader2,
   Package,
   Pencil,
   Plus,
+  RefreshCw,
   Settings,
   ShoppingCart,
   Trash2,
@@ -105,6 +109,8 @@ export function AdminPage() {
   const navigate = useNavigate();
   const { identity, login } = useInternetIdentity();
   const { data: isAdmin, isLoading: adminLoading } = useIsAdmin();
+  const queryClient = useQueryClient();
+  const [isRetrying, setIsRetrying] = useState(false);
 
   if (!identity) {
     return (
@@ -139,22 +145,135 @@ export function AdminPage() {
   }
 
   if (!isAdmin) {
+    const adminToken = getSecretParameter("caffeineAdminToken");
+    const currentUrl = window.location.origin + window.location.pathname;
+    const adminClaimUrl = `${currentUrl}#caffeineAdminToken=YOUR_TOKEN`;
+
+    const handleRetry = async () => {
+      setIsRetrying(true);
+      try {
+        // Invalidate the actor so it re-runs _initializeAccessControlWithSecret
+        await queryClient.invalidateQueries({ queryKey: ["actor"] });
+        await queryClient.refetchQueries({ queryKey: ["actor"] });
+        // Then re-check admin status
+        await queryClient.invalidateQueries({ queryKey: ["is-admin"] });
+        await queryClient.refetchQueries({ queryKey: ["is-admin"] });
+        toast.success("Retried admin claim — checking your access…");
+      } catch {
+        toast.error("Retry failed. Please reload the page and try again.");
+      } finally {
+        setIsRetrying(false);
+      }
+    };
+
     return (
-      <main className="max-w-2xl mx-auto px-4 py-24 text-center">
-        <AlertCircle className="w-12 h-12 mx-auto text-destructive mb-4" />
-        <h2 className="font-display text-2xl font-bold mb-2 text-destructive">
-          Access Denied
-        </h2>
-        <p className="text-muted-foreground font-body mb-6">
-          You don&apos;t have admin privileges to access this panel.
-        </p>
-        <Button
-          variant="outline"
-          onClick={() => void navigate({ to: "/" })}
-          className="font-ui"
+      <main className="max-w-2xl mx-auto px-4 py-24">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35 }}
+          className="text-center"
         >
-          Back to Home
-        </Button>
+          <AlertCircle className="w-12 h-12 mx-auto text-destructive mb-4" />
+          <h2 className="font-display text-2xl font-bold mb-2 text-destructive">
+            Access Denied
+          </h2>
+          <p className="text-muted-foreground font-body mb-8">
+            You don&apos;t have admin privileges to access this panel.
+          </p>
+        </motion.div>
+
+        {/* Admin token detected — offer retry */}
+        {adminToken && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, delay: 0.1 }}
+            className="bg-amber-50 border border-amber-200 rounded-xl p-5 mb-6 text-left"
+          >
+            <div className="flex items-start gap-3">
+              <Info className="w-5 h-5 text-amber-600 mt-0.5 shrink-0" />
+              <div>
+                <p className="font-ui font-semibold text-amber-800 text-sm mb-1">
+                  Admin token detected
+                </p>
+                <p className="text-amber-700 font-body text-sm mb-4">
+                  It looks like you signed in before providing the admin token,
+                  so your account was registered as a regular user. Click{" "}
+                  <strong>Retry Claiming Admin</strong> to re-run the
+                  initialization with your token.
+                </p>
+                <Button
+                  onClick={() => void handleRetry()}
+                  disabled={isRetrying}
+                  className="gold-gradient text-white border-0 font-ui gap-2 shadow-warm"
+                >
+                  {isRetrying ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Retrying…
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="w-4 h-4" />
+                      Retry Claiming Admin
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+
+        {/* Instructions for first-time admin claim */}
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, delay: adminToken ? 0.2 : 0.1 }}
+          className="bg-card border border-border rounded-xl p-5 mb-6 text-left"
+        >
+          <div className="flex items-start gap-3">
+            <Info className="w-5 h-5 text-muted-foreground mt-0.5 shrink-0" />
+            <div>
+              <p className="font-ui font-semibold text-foreground text-sm mb-2">
+                How to claim admin access
+              </p>
+              <ol className="space-y-2 text-sm font-body text-muted-foreground list-decimal list-inside">
+                <li>
+                  Find your admin token in the{" "}
+                  <strong className="text-foreground">
+                    Caffeine project dashboard
+                  </strong>
+                  .
+                </li>
+                <li>
+                  Open this URL in your browser, replacing{" "}
+                  <code className="bg-secondary px-1 py-0.5 rounded text-xs font-mono">
+                    YOUR_TOKEN
+                  </code>{" "}
+                  with your actual token:
+                </li>
+              </ol>
+              <div className="mt-3 bg-secondary rounded-lg px-3 py-2 font-mono text-xs text-foreground break-all select-all">
+                {adminClaimUrl}
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground font-body">
+                Sign in with Internet Identity on that page. Your account will
+                be promoted to admin automatically.
+              </p>
+            </div>
+          </div>
+        </motion.div>
+
+        <div className="text-center">
+          <Button
+            variant="outline"
+            onClick={() => void navigate({ to: "/" })}
+            className="font-ui"
+          >
+            Back to Home
+          </Button>
+        </div>
       </main>
     );
   }

@@ -1,44 +1,26 @@
-# Poster, Lights & Frames Shop
+# Lumora Shop
 
 ## Current State
-New project. No existing code.
+Full ecommerce store for posters, lights, and frames with:
+- Product catalog with categories, images, descriptions, and prices in NPR
+- Shopping cart for authenticated users
+- Stripe checkout integration
+- Order management (place order, order history, admin view all orders)
+- Admin dashboard (manage products, orders, Stripe config, user roles)
+- Internet Identity authentication
+- Authorization system where first user to sign in with the admin token becomes admin
 
 ## Requested Changes (Diff)
 
 ### Add
-- Full ecommerce storefront selling posters, lights, and frames
-- Product catalog with 3 categories: Posters, Lights, Frames
-- Product pages with name, description, price, image, and stock quantity
-- Shopping cart (add/remove items, update quantities, persisted per user session)
-- Checkout flow integrated with Stripe for payment
-- Order history for logged-in users
-- Admin panel to add/edit/delete products and view orders
-- User authentication (login/register) via authorization component
-- Product image upload via blob-storage component
+- Nothing new to add
 
 ### Modify
-- N/A (new project)
+- Fix admin token claim logic: currently if a user signs in WITHOUT the token first, they get registered as a regular user and can never claim admin (even with the correct token) because the system skips re-registration for already-registered users. The fix is: if no admin has been assigned yet AND the correct token is provided, upgrade the caller to admin even if they are already registered as a regular user.
 
 ### Remove
-- N/A (new project)
+- Nothing to remove
 
 ## Implementation Plan
-1. Backend (Motoko):
-   - Product data model: id, name, description, price, category (Poster | Light | Frame), imageUrl, stock, createdAt
-   - Cart logic: add item, remove item, update quantity, get cart (by session/user)
-   - Order model: id, userId, items, total, status, createdAt
-   - Admin functions: createProduct, updateProduct, deleteProduct, listAllOrders
-   - Public functions: listProducts, getProduct, listProductsByCategory
-   - Stripe integration: createCheckoutSession, handleWebhook
-   - Authorization: admin vs customer roles
-
-2. Frontend (React):
-   - Home/landing page with featured products and category highlights
-   - Shop page with category filter tabs (All, Posters, Lights, Frames)
-   - Product detail page
-   - Shopping cart sidebar/drawer
-   - Checkout page (Stripe)
-   - Order confirmation page
-   - Order history page (authenticated)
-   - Admin dashboard: product management (CRUD), order list
-   - Login/register pages
+1. Regenerate backend with updated access-control logic so that `initialize` upgrades an existing user to admin if no admin has been assigned yet and the correct token is provided.
+2. Redeploy.

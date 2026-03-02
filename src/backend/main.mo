@@ -14,19 +14,17 @@ import Principal "mo:core/Principal";
 import Order "mo:core/Order";
 
 actor {
-  // Include authorization and blob storage
   let accessControlState = AccessControl.initState();
   include MixinAuthorization(accessControlState);
   include MixinStorage();
 
-  /// Product type with categories
-  public type ProductCategory = {
+  type ProductCategory = {
     #poster;
     #light;
     #frame;
   };
 
-  public type Product = {
+  type Product = {
     id : Nat;
     name : Text;
     description : Text;
@@ -36,19 +34,19 @@ actor {
     imageBlob : Storage.ExternalBlob;
   };
 
-  public type CartItem = {
+  type CartItem = {
     productId : Nat;
     quantity : Nat;
   };
 
-  public type OrderStatus = {
+  type OrderStatus = {
     #pending;
     #shipped;
     #delivered;
     #cancelled;
   };
 
-  public type Order = {
+  type Order = {
     id : Nat;
     user : Principal;
     items : [CartItem];
@@ -57,13 +55,40 @@ actor {
     createdAt : Int;
   };
 
-  /// Storage
+  public type UserProfile = {
+    name : Text;
+  };
+
   var nextProductId = 1;
   var nextOrderId = 1;
-
   let products = Map.empty<Nat, Product>();
   let carts = Map.empty<Principal, [CartItem]>();
   let orders = Map.empty<Nat, Order>();
+  let userProfiles = Map.empty<Principal, UserProfile>();
+
+  var stripeConfig : ?Stripe.StripeConfiguration = null;
+
+  /// User Profile Management
+  public query ({ caller }) func getCallerUserProfile() : async ?UserProfile {
+    if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
+      Runtime.trap("Unauthorized: Only users can view profiles");
+    };
+    userProfiles.get(caller);
+  };
+
+  public query ({ caller }) func getUserProfile(user : Principal) : async ?UserProfile {
+    if (caller != user and not AccessControl.isAdmin(accessControlState, caller)) {
+      Runtime.trap("Unauthorized: Can only view your own profile");
+    };
+    userProfiles.get(user);
+  };
+
+  public shared ({ caller }) func saveCallerUserProfile(profile : UserProfile) : async () {
+    if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
+      Runtime.trap("Unauthorized: Only users can save profiles");
+    };
+    userProfiles.add(caller, profile);
+  };
 
   /// Product management
   public query ({ caller }) func getProducts() : async [Product] {
@@ -119,10 +144,10 @@ actor {
     products.remove(id);
   };
 
-  /// Shopping cart
+  /// Shopping cart (Authenticated users only)
   public shared ({ caller }) func addToCart(productId : Nat, quantity : Nat) : async () {
     if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
-      Runtime.trap("Unauthorized: Only users can add items to cart");
+      Runtime.trap("Unauthorized: Only users can manage cart");
     };
 
     if (quantity == 0) {
@@ -143,32 +168,31 @@ actor {
       case (?items) { items };
     };
 
-    let newCart = currentCart.map(
-      func(item) {
-        if (item.productId == productId) {
-          { item with quantity = item.quantity + quantity };
-        } else {
-          item;
-        };
-      }
-    );
+    // Check if product already exists in cart
+    let cartContainsProduct = currentCart.find(func(item) { item.productId == productId }) != null;
 
-    let cartContainsProduct = newCart.find(func(item) { item.productId == productId }) != null;
-
-    let finalCart = if (cartContainsProduct) {
-      newCart;
+    if (cartContainsProduct) {
+      let newCart = currentCart.map(
+        func(item) {
+          if (item.productId == productId) {
+            { item with quantity = item.quantity + quantity };
+          } else {
+            item;
+          };
+        }
+      );
+      carts.add(caller, newCart);
     } else {
-      currentCart.concat([
+      let newCart = currentCart.concat([
         { productId; quantity },
       ]);
+      carts.add(caller, newCart);
     };
-
-    carts.add(caller, finalCart);
   };
 
   public shared ({ caller }) func removeFromCart(productId : Nat) : async () {
     if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
-      Runtime.trap("Unauthorized: Only users can remove items from cart");
+      Runtime.trap("Unauthorized: Only users can manage cart");
     };
 
     let currentCart = switch (carts.get(caller)) {
@@ -182,7 +206,7 @@ actor {
 
   public shared ({ caller }) func updateCartItem(productId : Nat, quantity : Nat) : async () {
     if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
-      Runtime.trap("Unauthorized: Only users can update cart items");
+      Runtime.trap("Unauthorized: Only users can manage cart");
     };
 
     if (quantity == 0) {
@@ -194,6 +218,14 @@ actor {
       case (?items) { items };
     };
 
+    // Check if item exists in cart
+    ignore switch (currentCart.find(func(item) { item.productId == productId })) {
+      case (null) {
+        Runtime.trap("Item not found in cart. Please add this item to your cart first.");
+      };
+      case (?_) {};
+    };
+
     let newCart = currentCart.map(
       func(item) {
         if (item.productId == productId) {
@@ -203,13 +235,12 @@ actor {
         };
       }
     );
-
     carts.add(caller, newCart);
   };
 
   public query ({ caller }) func getCart() : async [CartItem] {
     if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
-      Runtime.trap("Unauthorized: Only users can view their cart");
+      Runtime.trap("Unauthorized: Only users can view cart");
     };
 
     switch (carts.get(caller)) {
@@ -220,13 +251,13 @@ actor {
 
   public shared ({ caller }) func clearCart() : async () {
     if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
-      Runtime.trap("Unauthorized: Only users can clear their cart");
+      Runtime.trap("Unauthorized: Only users can manage cart");
     };
 
     carts.add(caller, []);
   };
 
-  /// Order processing
+  /// Order processing (Authenticated users only)
   func calculateTotal(cart : [CartItem]) : Nat {
     var total = 0;
     for (item in cart.values()) {
@@ -234,6 +265,7 @@ actor {
         case (null) { Runtime.trap("Product does not exist") };
         case (?p) { p };
       };
+
       total += product.priceCents * item.quantity;
     };
     total;
@@ -299,7 +331,7 @@ actor {
 
   public query ({ caller }) func getOrderHistory() : async [Order] {
     if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
-      Runtime.trap("Unauthorized: Only users can view their order history");
+      Runtime.trap("Unauthorized: Only users can view order history");
     };
 
     orders.values().toArray().filter(func(o) { o.user == caller });
@@ -327,8 +359,6 @@ actor {
   };
 
   /// Stripe integration
-  var stripeConfig : ?Stripe.StripeConfiguration = null;
-
   public query ({ caller }) func isStripeConfigured() : async Bool {
     switch (stripeConfig) {
       case (null) { false };
@@ -356,7 +386,11 @@ actor {
     await Stripe.createCheckoutSession(config, caller, items, successUrl, cancelUrl, transform);
   };
 
-  public func getStripeSessionStatus(sessionId : Text) : async Stripe.StripeSessionStatus {
+  public shared ({ caller }) func getStripeSessionStatus(sessionId : Text) : async Stripe.StripeSessionStatus {
+    if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
+      Runtime.trap("Unauthorized: Only users can check session status");
+    };
+
     let config = switch (stripeConfig) {
       case (null) { Runtime.trap("Stripe must be first configured") };
       case (?c) { c };
@@ -368,7 +402,6 @@ actor {
     OutCall.transform(input);
   };
 
-  /// Utils
   func getCurrentTime() : Int {
     0;
   };

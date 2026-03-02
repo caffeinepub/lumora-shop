@@ -75,9 +75,9 @@ export const SAMPLE_PRODUCTS: SampleProduct[] = [
 
 export function formatPrice(cents: bigint | number): string {
   const num = typeof cents === "bigint" ? Number(cents) : cents;
-  return new Intl.NumberFormat("en-US", {
+  return new Intl.NumberFormat("ne-NP", {
     style: "currency",
-    currency: "USD",
+    currency: "NPR",
   }).format(num / 100);
 }
 
